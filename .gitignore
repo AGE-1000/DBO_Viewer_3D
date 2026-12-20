@@ -1,0 +1,18 @@
+# Compiled binaries and local inspection executables
+*.exe
+*.dll
+*.pdb
+!/src/vendor/**/*.dll
+/DBO_Viewer_3D_V0.34.exe
+/dbo-viewer.exe
+
+# Build trees
+/build/
+/build_cmake/
+
+# Duplicate top-level web copy; canonical copy is src/web/
+/web/
+
+# Local workspace and report excluded from the public source repository
+/_analysis/
+/ANALYSIS.md

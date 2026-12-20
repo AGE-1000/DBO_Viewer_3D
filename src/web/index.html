@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBO Viewer 3D V0.34</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <strong class="brand">DBO Viewer <span>3D</span></strong>
+    <form id="open" autocomplete="off">
+      <label class="sr" for="root" data-i18n>Folder klienta</label>
+      <input id="root" placeholder="Ścieżka do rozpakowanego klienta DBO" spellcheck="false">
+      <button type="button" id="browse" class="quiet" data-i18n>Wybierz folder…</button>
+      <button class="primary" type="submit" data-i18n>Wczytaj</button>
+    </form>
+    <label class="sr" for="language" data-i18n>Język</label>
+    <select id="language" title="Język" aria-label="Język">
+      <option value="pl" lang="pl">Polski</option>
+      <option value="en" lang="en">English</option>
+    </select>
+    <button id="save-log" type="button" class="quiet" title="Zapisz log diagnostyczny tej sesji" data-i18n>Zapisz log</button>
+    <button id="test-assets" type="button" class="quiet" disabled data-i18n>Test 3D</button>
+    <button id="exit" class="quiet" title="Zamknij program" data-i18n>Zakończ</button>
+  </header>
+  <main>
+    <aside class="catalog">
+      <nav id="categories" aria-label="Kategorie zasobów"></nav>
+      <div class="list-tools">
+        <label class="sr" for="search" data-i18n>Szukaj w katalogu</label>
+        <input id="search" type="search" placeholder="Szukaj po nazwie lub ścieżce">
+        <div id="count"></div>
+      </div>
+      <div id="items" class="items" aria-label="Zasoby"></div>
+      <div class="pagination"><button id="prev" class="quiet" aria-label="Poprzednia strona">←</button><span id="page"></span><button id="next" class="quiet" aria-label="Następna strona">→</button></div>
+    </aside>
+    <section class="preview" aria-label="Podgląd 3D">
+      <div class="viewbar">
+        <div class="selection"><h1 id="name" data-i18n>Podgląd</h1><p id="path"></p></div>
+        <div class="controls">
+          <div class="asset-nav" role="group" aria-label="Przełączanie podglądu">
+            <button type="button" id="asset-prev" aria-keyshortcuts="ArrowLeft" title="Poprzedni wynik (←)" disabled data-i18n>‹ Poprzedni</button>
+            <button type="button" id="asset-next" aria-keyshortcuts="ArrowRight" title="Następny wynik (→)" disabled data-i18n>Następny ›</button>
+          </div>
+          <div class="jump" id="field-jump" hidden>
+            <label for="field-number" data-i18n>Pole</label>
+            <input id="field-number" type="number" min="0" step="1">
+            <button type="button" id="jump" class="quiet" data-i18n>Przejdź</button>
+          </div>
+          <button type="button" id="walk" class="quiet" hidden data-i18n>Spacer</button>
+          <div id="walker-controls" hidden>
+            <button type="button" id="walker" class="quiet" data-i18n>Model spaceru</button>
+            <button type="button" id="walker-random" class="quiet" disabled data-i18n>Losuj</button>
+            <details id="walker-filters">
+              <summary data-i18n>Kategorie losowania</summary>
+              <div id="walker-filter-options" role="group" aria-label="Kategorie losowania"></div>
+            </details>
+          </div>
+          <button type="button" id="camera" class="quiet" hidden data-i18n>Lot kamery</button>
+          <button type="button" id="map-tools" class="quiet" aria-expanded="false" hidden data-i18n>Narzędzia mapy</button>
+          <button type="button" id="studio" class="quiet" hidden data-i18n>Ubierz postać</button>
+          <label for="export-format" class="sr" data-i18n>Format eksportu</label>
+          <select id="export-format" title="Format eksportu" hidden>
+            <option value="glb">GLB</option>
+            <option value="glb-zip" data-i18n>GLB + osobne tekstury (ZIP)</option>
+            <option value="obj" data-i18n>OBJ + MTL + tekstury (ZIP)</option>
+          </select>
+          <button type="button" id="export-model" class="quiet" hidden data-i18n>Eksportuj</button>
+          <button type="button" id="import-model" class="quiet" data-i18n>Import modelu</button>
+          <button type="button" id="materials" class="quiet" hidden data-i18n>Materiały</button>
+          <input id="import-model-files" type="file" accept=".glb,.gltf,.bin,.dff,.anm,.dds,.png,.jpg,.jpeg,.bmp,.webp,.avif" multiple hidden>
+          <button type="button" id="fit" class="quiet" disabled data-i18n>Dopasuj</button>
+          <button type="button" id="grid" class="quiet" aria-pressed="true" data-i18n>Siatka</button>
+          <button type="button" id="wire" class="quiet" aria-pressed="false" data-i18n>Krawędzie</button>
+          <label class="sr" for="quality" data-i18n>Jakość podglądu</label>
+          <select id="quality" title="Jakość podglądu">
+            <option value="fast" data-i18n>Płynność</option>
+            <option value="normal" selected>Standard</option>
+            <option value="sharp" data-i18n>Ostrość</option>
+          </select>
+          <button type="button" id="full" class="quiet" data-i18n>Pełny ekran</button>
+        </div>
+        <div id="animation-panel" class="panel-row" hidden>
+          <label for="animation-list" data-i18n>Animacja</label>
+          <select id="animation-list"></select>
+          <button type="button" id="animation-open" data-i18n>Otwórz ANM</button>
+          <input type="file" id="animation-file" accept=".anm" hidden>
+          <button type="button" id="animation-play" disabled data-i18n>Odtwórz</button>
+          <label><input id="animation-loop" type="checkbox" checked> <span data-i18n>Pętla</span></label>
+          <label for="animation-speed" data-i18n>Tempo</label>
+          <select id="animation-speed"><option value=".5" data-i18n>0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+          <label class="sr" for="animation-time" data-i18n>Pozycja animacji</label>
+          <input type="range" id="animation-time" min="0" max="1" step=".001" value="0" disabled>
+          <span id="animation-seconds"></span>
+        </div>
+      </div>
+      <div id="stage">
+        <button type="button" class="quiet" id="exit-full" data-i18n>Wróć do katalogu</button>
+        <div id="message"><strong data-i18n>Wybierz folder klienta</strong><span data-i18n>Po wczytaniu kliknij model na liście.</span></div>
+        <aside id="map-panel" class="map-panel" aria-label="Narzędzia mapy" hidden>
+          <div class="panel-row">
+            <label><input id="layer-terrain" type="checkbox" checked> <span data-i18n>Teren</span></label>
+            <label><input id="layer-water" type="checkbox" checked> <span data-i18n>Woda</span></label>
+            <label><input id="layer-objects" type="checkbox" checked> <span data-i18n>Obiekty</span></label>
+            <label><input id="layer-technical" type="checkbox" checked> <span data-i18n>Modele techniczne</span></label>
+            <label><input id="layer-npcs" type="checkbox" checked> NPC</label>
+            <label><input id="layer-mobs" type="checkbox" checked> <span data-i18n>Moby</span></label>
+            <label><input id="layer-motion" type="checkbox" checked> <span data-i18n>Animacje</span></label>
+          </div>
+          <div class="panel-row">
+            <button type="button" id="inspect" aria-pressed="false" data-i18n>Wybierz obiekt</button>
+            <button type="button" id="remove-object" disabled data-i18n>Ukryj w projekcie</button>
+            <button type="button" id="undo-edit" disabled data-i18n>Cofnij</button>
+            <button type="button" id="redo-edit" disabled data-i18n>Ponów</button>
+          </div>
+          <p id="picked-object" data-i18n>Wybierz obiekt na mapie, aby sprawdzić jego ścieżkę i pozycję.</p>
+          <div class="panel-row">
+            <button type="button" id="save-map" data-i18n>Zapisz projekt</button>
+            <button type="button" id="open-map" data-i18n>Otwórz projekt</button>
+            <button type="button" id="open-spawns" data-i18n>Import NPC i mobów</button>
+            <button type="button" id="screenshot" data-i18n>Zrzut PNG</button>
+          </div>
+          <input id="map-file" type="file" accept=".json,application/json" hidden>
+          <input id="spawn-file" type="file" accept=".json,.rdf" multiple hidden>
+          <div class="panel-row">
+            <button type="button" id="bookmark" data-i18n>Zapisz miejsce</button>
+            <label class="sr" for="bookmarks" data-i18n>Zapisane miejsca</label>
+            <select id="bookmarks"><option value="" data-i18n>Zapisane miejsca…</option></select>
+            <button type="button" id="remove-bookmark" disabled data-i18n>Usuń miejsce</button>
+          </div>
+          <p id="map-tool-status" role="status"></p>
+        </aside>
+      </div>
+      <footer><span id="status" role="status" data-i18n>Gotowy</span><span id="gpu"></span><span id="help" data-i18n>Przeciągnij, aby obracać · Kółko myszy przybliża</span></footer>
+      <details id="diagnostics" hidden><summary data-i18n>Szczegóły importu</summary><pre id="warnings"></pre></details>
+    </section>
+  </main>
+  <dialog id="test-dialog" aria-labelledby="test-heading">
+    <div class="dialog-header">
+      <h2 id="test-heading" data-i18n>Test zasobów 3D</h2>
+      <button id="test-close" type="button" data-i18n>Zamknij</button>
+    </div>
+    <p data-i18n>Test kolejno odczytuje modele, efekty i mapy z katalogu. Zatrzymanie pozwala zapisać część raportu.</p>
+    <progress id="test-progress" value="0" max="1" aria-label="Postęp testu"></progress>
+    <p id="test-status" role="status"></p>
+    <p id="test-current"></p>
+    <div class="panel-row">
+      <button id="test-start" type="button" data-i18n>Uruchom test</button>
+      <button id="test-cancel" type="button" disabled data-i18n>Zatrzymaj test</button>
+      <button id="test-save" type="button" disabled data-i18n>Zapisz raport testu</button>
+    </div>
+  </dialog>
+  <dialog id="walker-dialog" aria-labelledby="walker-heading">
+    <div class="dialog-header"><h2 id="walker-heading" data-i18n>Wybierz model spaceru</h2><button id="close-walker" type="button" data-i18n>Zamknij</button></div>
+    <div class="panel-row">
+      <label class="sr" for="walker-group" data-i18n>Kategoria</label>
+      <select id="walker-group"><option value="all" data-i18n>Wszystkie</option></select>
+      <label class="sr" for="walker-search" data-i18n>Szukaj modelu</label>
+      <input id="walker-search" type="search" placeholder="Szukaj po nazwie lub ścieżce">
+      <button id="default-walker" type="button" data-i18n>Model domyślny</button>
+    </div>
+    <div id="walker-results" class="items"></div>
+    <div class="pagination"><button id="walker-prev" type="button" aria-label="Poprzednia strona">←</button><span id="walker-page"></span><button id="walker-next" type="button" aria-label="Następna strona">→</button></div>
+  </dialog>
+  <dialog id="studio-dialog" aria-labelledby="studio-heading">
+    <div class="dialog-header"><h2 id="studio-heading" data-i18n>Ubierz postać</h2><button id="studio-close" type="button" data-i18n>Zamknij</button></div>
+    <div class="panel-row">
+      <label class="sr" for="studio-search" data-i18n>Szukaj</label>
+      <input id="studio-search" type="search" placeholder="Szukaj po nazwie lub ścieżce">
+    </div>
+    <div class="panel-row">
+      <label><input id="studio-auto-set" type="checkbox" checked> <span data-i18n>Uzupełnij brakujące części zestawu</span></label>
+      <label><input id="studio-all" type="checkbox"> <span data-i18n>Wszystkie przedmioty w każdym menu</span></label>
+    </div>
+    <div id="studio-selects"></div>
+    <div class="panel-row">
+      <button id="studio-save" type="button" data-i18n>Zapisz zestaw</button>
+      <button id="studio-open" type="button" data-i18n>Otwórz zestaw</button>
+      <button id="studio-use" type="button" data-i18n>Użyj na mapie</button>
+      <input id="studio-file" type="file" accept=".json" hidden>
+    </div>
+    <p id="studio-status" role="status"></p>
+  </dialog>
+  <dialog id="material-dialog" aria-labelledby="material-heading">
+    <div class="dialog-header"><h2 id="material-heading" data-i18n>Materiały</h2><button id="material-close" type="button" data-i18n>Zamknij</button></div>
+    <div class="panel-row">
+      <label for="material-index" data-i18n>Materiał</label><select id="material-index"></select>
+      <select id="material-slot" aria-label="Typ tekstury">
+        <option value="map" data-i18n>Tekstura koloru</option>
+        <option value="normalMap" data-i18n>Mapa normalnych</option>
+        <option value="bumpMap" data-i18n>Mapa wypukłości</option>
+        <option value="envMap" data-i18n>Mapa odbić panoramiczna</option>
+      </select>
+      <button id="material-open" type="button" data-i18n>Wczytaj teksturę</button>
+      <input id="material-files" type="file" accept=".dds,.png,.jpg,.jpeg,.bmp" hidden>
+    </div>
+    <div class="panel-row">
+      <label><span data-i18n>Siła wypukłości</span> <input id="material-bump" type="range" min="0" max="4" step=".05" value="1"></label>
+      <label><span data-i18n>Siła odbić</span> <input id="material-reflection" type="range" min="0" max="4" step=".05" value="1"></label>
+    </div>
+    <div class="panel-row">
+      <label><span data-i18n>Kolor konturu</span> <input id="outline-color" type="color" value="#101015"></label>
+      <label><span data-i18n>Grubość konturu</span> <input id="outline-width" type="range" min="0" max="8" step=".25" value="0"></label>
+    </div>
+    <p id="material-status" role="status"></p>
+  </dialog>
+</body>
+</html>
