@@ -1,4 +1,4 @@
-# DBO Viewer 3D V0.34 源码
+# DBO Viewer 3D 
 
 > [DBO Viewer 3D](https://forum.ragezone.com/threads/dbo-viewer-3d.1280694/)。
 
