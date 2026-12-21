@@ -1,6 +1,6 @@
 # DBO Viewer 3D V0.34 源码
 
-> 以下介绍与截图来自 RaGEZONE 论坛发布帖：[DBO Viewer 3D](https://forum.ragezone.com/threads/dbo-viewer-3d.1280694/)。
+> [DBO Viewer 3D](https://forum.ragezone.com/threads/dbo-viewer-3d.1280694/)。
 
 I’d like to share my program with you all.
 
