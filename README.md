@@ -1,6 +1,28 @@
 # DBO Viewer 3D V0.34 源码
 
-本仓库是 **DBO Viewer 3D V0.34** 的 Go 源码工程，采用本地 WebView2 桌面窗口与本机 HTTP API，提供 DBO 客户端资源浏览、PAK 索引读取、EFF 效果解析、GWP 地形数据读取与贴图解码等功能。
+> 以下介绍与截图来自 RaGEZONE 论坛发布帖：[DBO Viewer 3D](https://forum.ragezone.com/threads/dbo-viewer-3d.1280694/)。
+
+I’d like to share my program with you all.
+
+**DBO Viewer 3D** is a tool for exploring Dragon Ball Online assets. Select your game client folder, and the program finds models, maps, animations, and effects.
+
+- **3D model viewer** – Browse characters, NPCs, mobs, vehicles, buildings, weapons, and quest items. Search by name, rotate models, and zoom in for a closer look.
+- **Maps and exploration** – View an entire world or a selected area, move the camera freely, or walk and fly using a model of your choice. You can also pick a random model from selected categories. If the client includes compatible spawn tables, the viewer shows where NPCs and mobs appear.
+- **Animations and effects** – Play, pause, adjust playback speed, and scrub through animation clips. Preview supported EFF effects, including the flying dragons from Budokai auras.
+- **Character customization** – Choose clothing, boots, gloves, weapons, back accessories, auras, and vehicles separately. Scroll over a dropdown to switch items. Save your outfit and use it while exploring maps.
+- **Import and export** – Import 3D models or export them as GLB with textures and compatible animations, or as OBJ with materials and textures. You can also export a ZIP containing the model and separate texture files.
+- **3D testing and settings** – Scan assets in bulk and generate a report on errors and missing resources. The program remembers the last game client folder and supports both Polish and English.
+
+If you spot anything that could be improved, please let me know. If possible, include a screenshot and a log file.
+
+## Screenshots
+
+| [![DBO Viewer 3D – 3D model viewer](docs/screenshots/01.png)](docs/screenshots/01.png)<br>**3D model viewer** | [![DBO Viewer 3D – mob model](docs/screenshots/02.png)](docs/screenshots/02.png)<br>**Mob models** |
+| :---: | :---: |
+| [![DBO Viewer 3D – world map overview](docs/screenshots/03.png)](docs/screenshots/03.png)<br>**World map overview** | [![DBO Viewer 3D – map exploration](docs/screenshots/04.png)](docs/screenshots/04.png)<br>**Map exploration** |
+| [![DBO Viewer 3D – dungeon map overview](docs/screenshots/05.png)](docs/screenshots/05.png)<br>**Dungeon map overview** | [![DBO Viewer 3D – town map walk mode](docs/screenshots/06.png)](docs/screenshots/06.png)<br>**Town map / walk mode** |
+
+本仓库是 **DBO Viewer 3D V0.34** 的 Go 源码工程，采用本地 WebView2 桌面窗口与本机 HTTP API。
 
 - 版本：`0.34`
 - 语言：Go（`go.mod` 要求 1.24+）
@@ -16,6 +38,7 @@
 | `src/web/` | 内嵌的 HTML/CSS/JS 前端与第三方资源 |
 | `src/vendor/` | 锁定的 Go 依赖，可离线构建 |
 | `src/*_test.go` | 19 个单元/集成测试（PAK、EFF、GWP、DDS、贴图选择、HTTP 总览流） |
+| `docs/screenshots/` | 项目截图 |
 | `types.h` | C11/C++ 可包含的结构体布局与常量定义，带静态断言 |
 | `CMakeLists.txt` | CMake 构建、CTest 与安装脚本 |
 | `README.md` | 项目说明 |
