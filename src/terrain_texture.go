@@ -392,12 +392,13 @@ func paintFor(name string, mask []byte, tex *terrainTexture, tileSize int, uv te
 		return terrainPaint{
 			terrainMip: terrainMip{width: 1, height: 1, rgb: []terrainRGB{{srgbToLinear[c[0]], srgbToLinear[c[1]], srgbToLinear[c[2]]}}},
 			mask:       mask,
+			uv:         uv,
 		}
 	}
 	m0 := tex.mips[0]
 	fx := math.Hypot(float64(m0.width)*float64(uv[0]), float64(m0.height)*float64(uv[1]))
 	fy := math.Hypot(float64(m0.width)*float64(uv[2]), float64(m0.height)*float64(uv[3]))
-	lod := math.Min(fx, fy) / float64(tileSize)
+	lod := math.Max(fx, fy) / float64(tileSize)
 	if lod < 1 {
 		lod = 1
 	}
@@ -408,7 +409,15 @@ func paintFor(name string, mask []byte, tex *terrainTexture, tileSize int, uv te
 	if level >= len(tex.mips) {
 		level = len(tex.mips) - 1
 	}
-	return terrainPaint{terrainMip: tex.mips[level], mask: mask}
+	return terrainPaint{terrainMip: tex.mips[level], mask: mask, uv: uv}
+}
+
+// sample applies the sector/layer UV transform before sampling the selected
+// mip level.
+func (p terrainPaint) sample(u, v float32) terrainRGB {
+	tu := p.uv[0]*u + p.uv[2]*v + p.uv[4]
+	tv := p.uv[1]*u + p.uv[3]*v + p.uv[5]
+	return p.terrainMip.sample(tu, tv)
 }
 
 // maskAt bilinearly samples a tiles×tiles GWP layer mask with edge clamping.
@@ -472,14 +481,18 @@ func bakeTerrainTile(dst []byte, tileSize int, sector *terrainSector, tiles int,
 				}
 			}
 			for ch := 0; ch < 3; ch++ {
-				val := float64(color[ch])
+				// The original conversion stays in float32 and truncates after
+				// adding 0.5; using float64 math.Round differs at half steps.
+				val := color[ch]
 				if val < 0 {
 					val = 0
-				}
-				if val > 1 {
+				} else if val > 1 {
 					val = 1
 				}
-				idx := int(math.Round(val * 4095))
+				idx := int(val*4095 + 0.5)
+				if idx < 0 || idx > 4095 {
+					idx = 0
+				}
 				dst = append(dst, linearToSRGB[idx])
 			}
 		}

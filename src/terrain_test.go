@@ -327,7 +327,7 @@ func TestServeTerrainOverview(t *testing.T) {
 	if err := json.Unmarshal(lines[1], &progress); err != nil {
 		t.Fatal(err)
 	}
-	if progress.Done != 1 || progress.Failed != 1 {
+	if progress.Done != 1 || progress.Failed != 0 {
 		t.Fatalf("progress=%+v", progress)
 	}
 }
@@ -374,5 +374,30 @@ func TestOverviewSectorInactiveLayerStillHasUVBlock(t *testing.T) {
 	}
 	if len(sec.heights) != count || sec.heights[2] != 2 {
 		t.Fatalf("heights=%v", sec.heights)
+	}
+}
+
+func TestTerrainPaintUVTransform(t *testing.T) {
+	tex := &terrainTexture{mips: []terrainMip{{
+		width:  2,
+		height: 2,
+		rgb: []terrainRGB{
+			{0.1, 0.2, 0.3},
+			{0.8, 0.1, 0.2},
+			{0.2, 0.7, 0.1},
+			{0.9, 0.9, 0.9},
+		},
+	}}}
+	// UV translation must be applied before sampling the mip.
+	p := paintFor("tex", nil, tex, 32, terrainUV{1, 0, 0, 1, 0.25, 0.25})
+	got := p.sample(0.125, 0.375)
+	want := tex.mips[0].sample(0.375, 0.625)
+	for ch := 0; ch < 3; ch++ {
+		if math.Abs(float64(got[ch]-want[ch])) > 1e-6 {
+			t.Fatalf("transformed sample=%v want=%v", got, want)
+		}
+	}
+	if got == tex.mips[0].sample(0.125, 0.375) {
+		t.Fatalf("UV translation had no effect: %v", got)
 	}
 }

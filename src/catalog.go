@@ -57,7 +57,7 @@ func extensions(path string) string {
 		first = parts[0]
 	}
 	switch ext {
-	case ".ani":
+	case ".anm":
 		return "animation"
 	case ".bmp", ".dds", ".jpg", ".jpeg", ".png", ".tga":
 		return "texture"
@@ -87,7 +87,7 @@ func extensions(path string) string {
 		default:
 			return "other"
 		}
-	case ".efe", ".efs":
+	case ".eff":
 		if first == "effect" || first == "effects" {
 			return "effect-library"
 		}
@@ -107,11 +107,11 @@ func extensions(path string) string {
 		if l == "script/defaultitemlist.xml" {
 			return "data"
 		}
-	case ".gwp", ".wld", ".bspw":
+	case ".gwp", ".wld", ".bspw", ".bsp":
 		// World maps are recognized below only when the first segment is "world".
 	}
 	if first == "world" {
-		if ext == ".gwp" || ext == ".wld" || ext == ".bspw" {
+		if ext == ".gwp" || ext == ".wld" || ext == ".bspw" || ext == ".bsp" {
 			return "map"
 		}
 		base := pathpkg.Base(l)
@@ -367,16 +367,14 @@ func assetStem(path string) string {
 
 // packVolumes maps numeric PAK volume suffixes (hex or decimal) to file paths.
 func packVolumes(files map[string]string, base, prefix string) map[int]string {
+	// First pass: strip the index base, validate hex suffixes and remember
+	// whether any volume suffix uses lowercase a-f (switching parsing to hex).
 	staged := make(map[string]string)
 	for name, full := range files {
-		if !strings.HasSuffix(name, ".pak") {
+		if !strings.HasSuffix(name, ".pak") || !strings.HasPrefix(name, base) {
 			continue
 		}
-		stem := name[:len(name)-4]
-		if !strings.HasPrefix(stem, base) {
-			continue
-		}
-		rest := stem[len(base):]
+		rest := name[:len(name)-4][len(base):]
 		if rest == "" {
 			continue
 		}
@@ -392,15 +390,24 @@ func packVolumes(files map[string]string, base, prefix string) map[int]string {
 			break
 		}
 	}
+	// Second pass: volume files are matched by their own prefix, which can
+	// differ from the index base (e.g. index tan.pak with terrain*.pak).
 	out := make(map[int]string)
-	for k, v := range staged {
+	for name, full := range files {
+		if !strings.HasSuffix(name, ".pak") || !strings.HasPrefix(name, prefix) {
+			continue
+		}
+		rest := name[:len(name)-4][len(prefix):]
+		if rest == "" {
+			continue
+		}
 		baseNum := 10
 		if useHex {
 			baseNum = 16
 		}
-		u, err := strconv.ParseUint(k, baseNum, 16)
+		u, err := strconv.ParseUint(rest, baseNum, 16)
 		if err == nil {
-			out[int(u)] = v
+			out[int(u)] = full
 		}
 	}
 	return out
@@ -490,7 +497,15 @@ func scanCatalog(root string, diag *diagnostics) *catalog {
 	for dir := range packDirs {
 		packOrders = append(packOrders, dir)
 	}
-	sort.Strings(packOrders)
+	// Pack directories are visited by path length first, then bytewise, which
+	// keeps the root "pack" directory ahead of nested localization packs.
+	sort.SliceStable(packOrders, func(i, j int) bool {
+		li, lj := len(packOrders[i]), len(packOrders[j])
+		if li != lj {
+			return li < lj
+		}
+		return packOrders[i] < packOrders[j]
+	})
 
 	byPath := make(map[string]*asset)
 	var ordered []*asset
@@ -592,12 +607,9 @@ func scanCatalog(root string, diag *diagnostics) *catalog {
 		}
 	}
 
+	// Final asset order (and therefore IDs) is case-insensitive path order.
 	sort.SliceStable(ordered, func(i, j int) bool {
-		li, lj := len(ordered[i].Path), len(ordered[j].Path)
-		if li != lj {
-			return li < lj
-		}
-		return ordered[i].Path < ordered[j].Path
+		return strings.ToLower(ordered[i].Path) < strings.ToLower(ordered[j].Path)
 	})
 
 	effectNames := map[string]bool{}
@@ -790,7 +802,7 @@ func (c *catalog) findBspLightMap(requested *asset, texture string) *asset {
 	stem := assetStem(texture)
 	if before, after, ok := strings.Cut(stem, "_"); ok && after != "" && strings.Trim(after, "0123456789") == "" {
 		_ = before
-		for _, key := range []string{stem, "ntl_0" + after} {
+		for _, key := range []string{stem, "ntl_" + after} {
 			for _, cand := range c.textures[key] {
 				if strings.EqualFold(pathpkg.Dir(strings.ToLower(cand.Path)), prefix) {
 					return cand

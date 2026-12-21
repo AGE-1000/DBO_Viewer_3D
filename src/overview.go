@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // readTerrainDimensions reads the fixed GWP header fields used by the preview.
@@ -351,7 +352,15 @@ func serveTerrainOverview(w http.ResponseWriter, r *http.Request, current *catal
 	for n, fa := range byNumber {
 		order = append(order, fieldAsset{number: n, asset: fa})
 	}
-	sort.Slice(order, func(i, j int) bool { return order[i].number < order[j].number })
+	// Fields are processed in source-file order, then by source offset; this
+	// keeps reads sequential for packed fields and matches lexical wfif order.
+	sort.Slice(order, func(i, j int) bool {
+		ai, aj := order[i].asset, order[j].asset
+		if ai.file != aj.file {
+			return ai.file < aj.file
+		}
+		return ai.offset < aj.offset
+	})
 	nFields := len(order)
 
 	maxAtlas := 4096
@@ -421,6 +430,10 @@ func serveTerrainOverview(w http.ResponseWriter, r *http.Request, current *catal
 	}
 
 	done, failed := 0, 0
+	emitted := 0
+	bytesRead := 0
+	progressStarted := false
+	start := time.Now()
 	for i := range order {
 		select {
 		case <-r.Context().Done():
@@ -435,32 +448,50 @@ func serveTerrainOverview(w http.ResponseWriter, r *http.Request, current *catal
 				diag.add("Teren %s: %s", fa.asset.Path, diagnosticError(err))
 			}
 		} else {
+			bytesRead += len(fieldData)
 			record := terrainOverviewRecord(make([]byte, 0, 4*(572+tileSize*tileSize*3)), fa.number, fieldData, tileSize, cfg, resolve)
-			if err := enc.Encode(struct {
-				Field int    `json:"field"`
-				Data  []byte `json:"data"`
-			}{Field: fa.number, Data: record}); err != nil {
+			// Empty terrain records are omitted; only fields that contain at
+			// least one drawable sector produce a data line.
+			if len(record) > 0 {
+				if err := enc.Encode(struct {
+					Field int    `json:"field"`
+					Data  []byte `json:"data"`
+				}{Field: fa.number, Data: record}); err != nil {
+					return
+				}
+				emitted++
+			}
+		}
+		done++
+		// Before 12 non-empty records have been emitted, progress is reported
+		// every 64 fields. On large maps one additional progress line is sent
+		// at the field that crosses that threshold, then reporting returns to
+		// every 64 fields.
+		justSwitched := false
+		if !progressStarted && emitted > 11 && nFields > 256 {
+			progressStarted = true
+			justSwitched = true
+		}
+		if justSwitched || done&0x3f == 0 {
+			if err := enc.Encode(map[string]int{"done": done}); err != nil {
 				return
 			}
 			if flusher != nil {
 				flusher.Flush()
 			}
 		}
-		done++
 	}
-	if err := enc.Encode(struct {
-		Done   int `json:"done"`
-		Failed int `json:"failed"`
-	}{Done: done, Failed: failed + textureFailures}); err != nil {
+	if err := enc.Encode(map[string]int{"done": done, "failed": failed}); err != nil {
 		return
 	}
 	if flusher != nil {
 		flusher.Flush()
 	}
 	if diag != nil {
-		if len(unresolved) > 0 {
-			diag.add("Tekstury terenu: %s", strings.Join(unresolved, ", "))
+		if textureFailures > 0 {
+			diag.add("Tekstury terenu %s: brak lub nieobsługiwany format (%d): %s", world, textureFailures, strings.Join(unresolved, ", "))
 		}
-		diag.add("Przegląd terenu: %s, pól: %d, błędów: %d, brakujących tekstur: %d", mapAsset.Path, nFields, failed, textureFailures)
+		diag.add("Przegląd terenu %s: pola z geometrią %d/%d, odczytano %.1f MiB, błędy wejścia %d, czas %s",
+			world, emitted, nFields, float64(bytesRead)/(1024*1024), failed, time.Since(start).Round(time.Millisecond))
 	}
 }

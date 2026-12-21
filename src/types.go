@@ -276,6 +276,7 @@ type terrainMip struct {
 type terrainPaint struct {
 	terrainMip
 	mask []byte
+	uv   terrainUV
 }
 
 type terrainTexture struct {

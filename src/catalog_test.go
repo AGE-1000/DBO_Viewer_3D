@@ -29,7 +29,8 @@ func TestVirtualPath(t *testing.T) {
 
 func TestExtensions(t *testing.T) {
 	cases := map[string]string{
-		"effect/fire.ani":                     "animation",
+		"cursor/26.ani":                       "",
+		"character/mesh_pc/a_hch.anm":         "animation",
 		"texture/ntlwe/sky/cloud.dds":         "texture",
 		"character/pc/goku.dff":               "players",
 		"character/mesh_mob/mob.dff":          "mobs",
@@ -37,8 +38,9 @@ func TestExtensions(t *testing.T) {
 		"character/mesh_vehicle/vehicle.dff":  "vehicles",
 		"character/other/char.dff":            "characters",
 		"object/thing.dff":                    "objects",
-		"effect/fire.efe":                     "effect-library",
-		"effects/fire.efs":                    "effect-library",
+		"effect/fire.eff":                     "effect-library",
+		"effects/fire.eff":                    "effect-library",
+		"texture/fire.eff":                    "",
 		"object/thing.uva":                    "uv-animation",
 		"property/characterproperty.rdf":      "character-profile",
 		"table/table_npc_data.rdf":            "data",
@@ -46,6 +48,7 @@ func TestExtensions(t *testing.T) {
 		"world/dbo_main_world_02/wfif3.dat":   "field",
 		"world/dbo_main_world_02/wfpf12":      "field-property",
 		"world/dbo_main_world_02/terrain.gwp": "map",
+		"world/dbo_main_world_02/arena.bsp":   "map",
 		"world/maps/foo.wld":                  "map",
 		"texture/foobar.bspw":                 "", // no world prefix and not wfif/wfpf
 	}
@@ -127,6 +130,11 @@ func TestPackVolumes(t *testing.T) {
 	if len(got2) != 2 || got2[0] != "t0" || got2[2] != "t2" {
 		t.Fatalf("packVolumes(dec)=%v", got2)
 	}
+	files3 := map[string]string{"tan.pak": "i", "terrain0.pak": "v0", "terrain12.pak": "v12", "terrain.pak": "skip"}
+	got3 := packVolumes(files3, "tan", "terrain")
+	if len(got3) != 2 || got3[0] != "v0" || got3[12] != "v12" {
+		t.Fatalf("packVolumes(prefix)=%v", got3)
+	}
 }
 
 func TestFindTextureScoring(t *testing.T) {
@@ -165,8 +173,8 @@ func TestFindBspLightMap(t *testing.T) {
 	if got := cat.findBspLightMap(bsp, "wall_1.tga"); got != l1 {
 		t.Fatalf("findBspLightMap direct=%+v", got)
 	}
-	l2 := &asset{Path: "texture/ntlwe/indoor/maps/bsplm/ntl_01.dds"}
-	cat2 := &catalog{textures: map[string][]*asset{"ntl_01": {l2}}}
+	l2 := &asset{Path: "texture/ntlwe/indoor/maps/bsplm/ntl_1.dds"}
+	cat2 := &catalog{textures: map[string][]*asset{"ntl_1": {l2}}}
 	if got := cat2.findBspLightMap(bsp, "wall_1.dds"); got != l2 {
 		t.Fatalf("findBspLightMap alternate=%+v", got)
 	}

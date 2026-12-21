@@ -37,7 +37,7 @@ If you spot anything that could be improved, please let me know. If possible, in
 | `src/` | Go 源码（`package main`） |
 | `src/web/` | 内嵌的 HTML/CSS/JS 前端与第三方资源 |
 | `src/vendor/` | 锁定的 Go 依赖，可离线构建 |
-| `src/*_test.go` | 19 个单元/集成测试（PAK、EFF、GWP、DDS、贴图选择、HTTP 总览流） |
+| `src/*_test.go` | 22 个单元/集成测试（PAK、EFF、GWP、DDS、贴图选择、角色比例、HTTP 总览流） |
 | `docs/screenshots/` | 项目截图 |
 | `types.h` | C11/C++ 可包含的结构体布局与常量定义，带静态断言 |
 | `CMakeLists.txt` | CMake 构建、CTest 与安装脚本 |
@@ -86,7 +86,7 @@ go build -trimpath -o ../build/DBO_Viewer_3D.exe .
 build\DBO_Viewer_3D.exe --no-browser
 ```
 
-程序向 stderr 打印带随机 36 位十六进制访问令牌的 URL，例如：
+程序向 stdout 打印带随机 36 位十六进制访问令牌的 URL，例如：
 
 ```
 http://127.0.0.1:64531/4a70f90ca1c9c113ab3c67076e9a22c316b0

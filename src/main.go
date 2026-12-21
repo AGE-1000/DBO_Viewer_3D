@@ -143,7 +143,7 @@ func main() {
 			Root string `json:"root"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
-			http.Error(w, "Nieprawidłowy adres folderu.", 400)
+			http.Error(w, "Wskaż folder klienta.", 400)
 			return
 		}
 		root := strings.TrimSpace(body.Root)
@@ -151,22 +151,25 @@ func main() {
 			http.Error(w, "Wskaż folder klienta.", 400)
 			return
 		}
-		diag.add("Skanowanie folderu %q", root)
-		start := time.Now()
+		cleaned := filepath.Clean(root)
+		diag.add("Skanowanie folderu %q", filepath.Base(cleaned))
 		scanned := scanCatalog(root, diag)
 		if scanned == nil {
-			diag.add("Nie udało się wczytać folderu: %s", root)
-			http.Error(w, "wybrana ścieżka nie jest dostępnym folderem", 400)
+			const unavailable = "wybrana ścieżka nie jest dostępnym folderem"
+			diag.add("Błąd skanowania: %s", unavailable)
+			http.Error(w, unavailable, http.StatusUnprocessableEntity)
 			return
 		}
-		cleaned := filepath.Clean(root)
-		if err := updatePreferences(func(p *preferences) { p.Root = cleaned }); err != nil {
-			diag.add("Zapis ostatniego folderu: %s", diagnosticError(err))
+		if len(scanned.Entries) > 0 {
+			if err := updatePreferences(func(p *preferences) { p.Root = cleaned }); err != nil {
+				diag.add("Zapis ostatniego folderu: %s", diagnosticError(err))
+				scanned.Warnings = append(scanned.Warnings, "Nie udało się zapamiętać folderu klienta.")
+			}
 		}
 		catMu.Lock()
 		cat = scanned
 		catMu.Unlock()
-		diag.add("Wynik skanowania: %d indeksów PAK, %d wpisów, %d ostrzeżeń w %s", scanned.Packs, len(scanned.Entries), len(scanned.Warnings), time.Since(start).Round(time.Millisecond))
+		diag.add("Wynik skanowania: %d indeksów, %d modeli i światów, %d ostrzeżeń", scanned.Packs, len(scanned.Entries), len(scanned.Warnings))
 		jsonResponse(w, scanned)
 	})
 	mux.HandleFunc("GET /api/asset/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -298,7 +301,7 @@ func main() {
 		}
 	}
 	if noBrowser {
-		fmt.Fprintln(os.Stderr, baseURL)
+		fmt.Fprintln(os.Stdout, baseURL)
 		select {
 		case <-exitCh:
 			_ = server.Close()

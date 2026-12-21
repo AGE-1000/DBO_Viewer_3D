@@ -53,7 +53,18 @@ func (r *effectReader) v4() [4]float32 {
 	return [4]float32{r.f(), r.f(), r.f(), r.f()}
 }
 
-func (r *effectReader) tint() [4]float32 { return r.v4() }
+func (r *effectReader) tint() [4]float32 {
+	raw := r.take(4)
+	if len(raw) != 4 {
+		return [4]float32{}
+	}
+	return [4]float32{
+		float32(raw[0]) / 255,
+		float32(raw[1]) / 255,
+		float32(raw[2]) / 255,
+		float32(raw[3]) / 255,
+	}
+}
 
 func (r *effectReader) n(limit uint32) uint32 {
 	v := r.u32()
@@ -144,7 +155,8 @@ func (r *effectReader) base(layer *effectLayer) {
 	layer.Start = r.f()
 	layer.Lifetime = r.f()
 	if r.u32() == 0x10000000 {
-		name := r.str()
+		// The motion-track name is a fixed 260-byte NUL-padded buffer.
+		name := effectString(r.take(0x104))
 		motion := &effectMotion{}
 		motion.Loop = r.u32() != 0
 		motion.Turn = r.u32() != 0
@@ -158,7 +170,7 @@ func (r *effectReader) base(layer *effectLayer) {
 	}
 	if layer.Flags&(1<<26) != 0 {
 		layer.Fade = r.f()
-		r.take(4)
+		r.take(0x108)
 	}
 	if layer.Flags&(1<<24) != 0 {
 		r.take(4)
@@ -189,14 +201,13 @@ func (r *effectReader) base(layer *effectLayer) {
 
 func (r *effectReader) trail(layer *effectLayer) {
 	if !r.full {
-		r.take(4)
+		r.take(0x138)
 	} else {
 		t := &effectTrail{}
 		t.Life = r.f()
 		t.Length = r.f()
 		t.Width = r.f()
-		r.take(4)
-		t.Texture = r.str()
+		t.Texture = effectString(r.take(0x104))
 		t.Gap = r.f()
 		t.Splines = int32(r.u32())
 		t.Edges = int32(r.u32())
@@ -207,8 +218,12 @@ func (r *effectReader) trail(layer *effectLayer) {
 		t.Offset = r.v3()
 		layer.Trail = t
 	}
-	if r.version > 101 {
-		r.take(4)
+	if r.version < 103 {
+		if r.version > 101 {
+			r.take(4)
+		}
+	} else {
+		r.take(0x134)
 	}
 }
 
@@ -220,13 +235,13 @@ func (r *effectReader) particle(layer *effectLayer) {
 	layer.Texture = r.str()
 	e.Seed = r.u32()
 	e.Maximum = r.u32()
-	r.take(4)
+	r.take(8)
 	e.Force = r.v3()
 	e.Origin = r.v3()
 	e.Volume = r.v3()
 	e.Gap = r.f()
 	e.GapBias = r.f()
-	r.take(4)
+	r.take(8)
 	e.Count = int32(r.u32())
 	e.CountBias = int32(r.u32())
 	e.Speed = r.f()
@@ -243,13 +258,13 @@ func (r *effectReader) particle(layer *effectLayer) {
 	v1 := r.v4()
 	v2 := r.v4()
 	layer.UV = [4]float32{v1[0], v1[1], v2[2], v2[3]}
-	r.take(4)
+	r.take(8)
 	if layer.Flags&(1<<1) != 0 {
 		r.curve(layer, "color", 4)
 	}
 	if layer.Flags&(1<<2) != 0 {
 		if !r.full {
-			r.take(64)
+			r.take(40)
 		} else {
 			r.curve(layer, "uv0", 2)
 			r.curve(layer, "uv1", 2)
@@ -370,7 +385,7 @@ func (r *effectReader) mesh(layer *effectLayer) {
 		r.multi(layer, "rotation", 3)
 	}
 	if r.version > 4 && layer.Flags&(1<<30) != 0 {
-		r.take(4)
+		r.take(8)
 	}
 	if r.version > 5 && layer.Flags&(1<<14) != 0 {
 		r.trail(layer)
@@ -383,26 +398,26 @@ func (r *effectReader) immediate(layer *effectLayer) {
 		r.curve(layer, "color", 4)
 	}
 	if layer.Flags&(1<<4) != 0 {
-		r.curve(layer, "color", 4)
+		r.curve(layer, "size", 3)
 		r.take(4)
 	}
 	if layer.Flags&(1<<9) != 0 {
 		r.multi(layer, "color", 4)
 	}
 	if layer.Flags&(1<<12) != 0 {
-		r.multi(layer, "color", 4)
+		r.multi(layer, "size", 3)
 	}
 	if r.version > 4 && layer.Flags&(1<<30) != 0 {
-		r.take(4)
+		r.take(8)
 	}
 	switch layer.Kind {
 	case 3:
 		layer.Speed = r.f()
 		layer.Size = r.v3()
 		layer.Tint = r.tint()
-		r.take(4)
+		r.take(0x104)
 	case 4:
-		r.take(4)
+		r.take(0x30)
 	case 5:
 		layer.Tint = r.tint()
 		layer.Size = r.v3()
@@ -411,7 +426,7 @@ func (r *effectReader) immediate(layer *effectLayer) {
 			layer.Lightning = l
 		}
 	case 6:
-		r.take(4)
+		r.take(8)
 		layer.Size = r.v3()
 		scale := r.f()
 		for i := range layer.Size {
@@ -423,7 +438,7 @@ func (r *effectReader) immediate(layer *effectLayer) {
 			layer.GroundY = r.f()
 			layer.Tint = r.tint()
 		}
-		r.curve(layer, "size", 3)
+		r.curve(layer, "rotation", 1)
 		layer.Scroll = r.v3()
 		layer.Speed = r.f()
 		layer.ScrollLimit = r.f()
@@ -455,18 +470,18 @@ func (r *effectReader) immediate(layer *effectLayer) {
 			if layer.Flags&0x30000 != 0 {
 				l.Sphere = &sphere
 			}
-			r.take(4)
+			r.take(0x38)
 		} else {
 			if layer.Flags&0x30000 != 0 {
 				sphere := r.v3()
 				l.Sphere = &sphere
 			}
 			if layer.Flags&(1<<3) != 0 {
-				r.take(4)
+				r.take(0x30)
 			}
 			if layer.Flags&(1<<13) != 0 {
-				_ = r.n(4096)
-				r.take(4)
+				n := int(r.n(4096))
+				r.take(n * 32)
 			}
 		}
 	}
@@ -490,7 +505,7 @@ func (r *effectReader) readLayers() []effectLayer {
 				r.fail(fmt.Sprintf("nieznany typ warstwy EFF %d", layer.Kind))
 			}
 		} else if layer.Kind == 7 {
-			_ = r.str()
+			layer.Texture = r.str()
 			post := &effectPost{}
 			post.FullScreen = r.u32() != 0
 			post.Loops = int32(r.u32())
@@ -503,7 +518,7 @@ func (r *effectReader) readLayers() []effectLayer {
 				r.curve(&layer, "color", 4)
 			}
 			if layer.Flags&(1<<9) != 0 {
-				r.take(4)
+				r.take(0xc)
 				r.multi(&layer, "color", 4)
 			}
 		} else if layer.Kind == 9 || (layer.Kind >= 3 && layer.Kind <= 6) {
@@ -523,23 +538,23 @@ func (r *effectReader) readLayers() []effectLayer {
 			layers = append(layers, layer)
 		}
 	}
+	// Four fixed 128-byte NUL-padded sound-name buffers follow the layers.
 	for i := 0; i < 4; i++ {
-		n := int(r.u32())
-		raw := r.take(n)
+		raw := r.take(0x80)
 		if r.full && raw != nil {
 			if s := effectString(raw); s != "" {
 				r.sounds = append(r.sounds, s)
 			}
 		}
 	}
-	r.take(4)
+	r.take(0x14)
 	if r.version > 19 {
 		r.take(4)
 	}
 	if r.version > 23 {
 		r.take(4)
 	}
-	r.take(4)
+	r.take(8)
 	return layers
 }
 
